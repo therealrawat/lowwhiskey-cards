@@ -48,9 +48,19 @@ export function Layout() {
       </main>
 
       <footer className="border-t border-[#efe9de]/8 bg-[#12110f] py-5 text-xs text-[#8a847a]">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-6">
-          <span>Lowwhiskey Card Table</span>
-          <span>Klondike Solitaire, Court Piece, Rummy, and Bluff</span>
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6">
+          <span>Lowwhiskey Card Table · Klondike Solitaire, Court Piece, Rummy, and Bluff</span>
+          <span>
+            Crafted by Priyanshu ·{' '}
+            <a
+              href="https://www.priyanshurawat.co.in"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded text-[#aaa398] underline decoration-[#efe9de]/20 underline-offset-4 transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#efe9de] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4a24c]/70"
+            >
+              www.priyanshurawat.co.in
+            </a>
+          </span>
         </div>
       </footer>
     </div>

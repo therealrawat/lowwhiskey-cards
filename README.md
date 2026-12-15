@@ -13,15 +13,26 @@ A browser-based card table supporting offline single-player games and real-time 
   - Move hints, undo history, timer, move counter, and auto-complete
   - 8 selectable card back styles, optional card/win sound effects, tutorial modal, and persistent local statistics (`localStorage`)
 
-### Multiplayer (Socket.IO)
-- **Smart Game Recommendation & Lobby Setup** (`/multiplayer`):
+### Multiplayer (Authoritative Socket.IO Server)
+- **Lobby & Smart Game Recommendations** (`/multiplayer`, `/multiplayer/room/:roomCode`):
   - Automatic `GET /health` wake-up ping before establishing a Socket.IO connection (designed for Render free-tier cold starts)
-  - Player-count selector (`2`, `3`, `4`, `5–6`, or `Any`) that ranks and badges multiplayer titles:
-    - **Court Piece (Rung)** — 2–4 players (best at 4 in 2v2 partnerships)
-    - **Rummy** — 2–4 players (best at 2)
-    - **Bluff (Cheat)** — 2–6 players (best for 3+ and party groups)
+  - Player-count selector (`2`, `3`, `4`, `5–6`, or `Any`) that ranks and badges multiplayer games by group size
+  - 4-character invite codes, shareable room links, AI bot seat filling/removal, `sessionStorage` seat reconnection, and per-socket anti-cheat state sanitization (`game:state`)
 
-> **Status:** Single-player Klondike Solitaire, server health/Socket.IO connection flow, and the multiplayer game selector are implemented. Authoritative multiplayer rooms (4-character room codes, seat management, reconnection) and server-side game engines (`courtPiece.js`, `rummy.js`, `bluff.js`) are specified in [PROJECT_SPEC.md](./PROJECT_SPEC.md) and scheduled next.
+- **Court Piece (Rung)** (`server/src/games/courtPiece.js`, `client/src/games/courtPiece/`)
+  - 2–4 players: 4-player 2v2 opposite-seat partnerships, 3-player cutthroat, and 2-player 1v1
+  - Two-stage deal (5 cards first → Trump Caller picks Rung → remaining 8 cards dealt in `4 + 4`)
+  - Strict follow-suit enforcement, trick resolution pause, first to 7 tricks wins (+2 pts for a 7–0 Court sweep)
+
+- **13-Card Indian Rummy** (`server/src/games/rummy.js`, `client/src/games/rummy/`)
+  - 2–4 players: 1 deck + Joker (2P) or 2 decks + 2 Jokers (3–4P) with a round-selected Wild Rank
+  - Closed deck / open discard pile drawing (optional host toggle for open wild/joker draws)
+  - Authoritative server declaration validator enforcing 2+ sequences (at least 1 pure) and valid melds/sets
+
+- **Bluff (Cheat)** (`server/src/games/bluff.js`, `client/src/games/bluff/`)
+  - 2–6 players: standard 52-card deck dealt evenly across all seats
+  - Play 1–4 face-down cards declaring the active rank, pass consecutively to clear the center pile, or call **Bluff** on the immediately preceding play
+  - 3-second server-timed face-up reveal (challenger takes pile if honest; bluffer takes pile if caught) and final-play challenge window before crowning the winner
 
 ---
 
@@ -46,15 +57,24 @@ A browser-based card table supporting offline single-player games and real-time 
 │   ├── src/
 │   │   ├── components/                 # Layout, Card
 │   │   ├── config/                     # cardAssets.ts, gameRegistry.ts, soundEffects.ts
-│   │   ├── games/solitaire/            # Decoupled Klondike engine, UI, modals, tutorial
-│   │   ├── pages/                      # LandingPage, SinglePlayerPage, MultiplayerPage, PreviewPage
-│   │   ├── socket/                     # socketClient.ts (Socket.IO + /health ping)
+│   │   ├── games/
+│   │   │   ├── solitaire/              # Client-side Klondike engine, UI, modals, tutorial
+│   │   │   ├── courtPiece/             # CourtPieceTable, CourtPieceModals
+│   │   │   ├── rummy/                  # RummyTable, RummyModals, rummyHelpers
+│   │   │   └── bluff/                  # BluffTable, BluffModals
+│   │   ├── pages/                      # LandingPage, SinglePlayerPage, MultiplayerPage, RoomPage, PreviewPage
+│   │   ├── socket/                     # socketClient.ts, roomTypes.ts
 │   │   └── App.tsx
 │   ├── .env.example                    # VITE_SERVER_URL
 │   └── package.json
 ├── server/
 │   ├── src/
-│   │   └── index.js                    # Express (/health) + Socket.IO server
+│   │   ├── games/
+│   │   │   ├── courtPiece.js           # Authoritative Court Piece engine & bot AI
+│   │   │   ├── rummy.js                # Authoritative Rummy engine, meld validator & bot AI
+│   │   │   └── bluff.js                # Authoritative Bluff engine, 3s reveal & bot AI
+│   │   ├── index.js                    # Express (/health) + Socket.IO server
+│   │   └── roomManager.js              # Room codes, seats, bots, timers, reconnection
 │   ├── .env.example                    # PORT, CLIENT_URL
 │   └── package.json
 └── PROJECT_SPEC.md                     # Full Phase 1 architecture & game rules specification
@@ -132,3 +152,7 @@ The Vite dev server runs on `http://localhost:5173`. When `VITE_SERVER_URL` is u
   - Start command: `npm start`
   - Health check path: `/health`
   - Environment variable: `CLIENT_URL=https://<your-netlify-site>.netlify.app`
+
+---
+
+Crafted by Priyanshu · [www.priyanshurawat.co.in](https://www.priyanshurawat.co.in)
