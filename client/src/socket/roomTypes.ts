@@ -165,7 +165,98 @@ export interface CourtPieceGameState {
   };
 }
 
-export type MultiplayerGameState = RummyGameState | CourtPieceGameState;
+export type BluffRank =
+  | 'A'
+  | '2'
+  | '3'
+  | '4'
+  | '5'
+  | '6'
+  | '7'
+  | '8'
+  | '9'
+  | '10'
+  | 'J'
+  | 'Q'
+  | 'K';
+
+export interface BluffCard {
+  uid: string;
+  code: string;
+}
+
+export interface BluffPublicPlayer extends RoomPlayer {
+  cardCount: number;
+  hasPassed: boolean;
+}
+
+export interface BluffLastPlay {
+  playerId: string;
+  playerName: string;
+  seatIndex: number;
+  count: number;
+  declaredRank: BluffRank;
+}
+
+export interface BluffRevealState {
+  challengerId: string;
+  challengerName: string;
+  accusedId: string;
+  accusedName: string;
+  declaredRank: BluffRank;
+  cards: BluffCard[];
+  didBluff: boolean;
+  pileReceiverId: string;
+  pileReceiverName: string;
+  pileCount: number;
+  nextLeaderId: string;
+  nextLeaderName: string;
+  revealEndsAt: number;
+}
+
+export interface BluffPlayerResult {
+  playerId: string;
+  playerName: string;
+  seatIndex: number;
+  isWinner: boolean;
+  cardsRemaining: number;
+  remainingCards: BluffCard[];
+  pointsEarned: number;
+  totalScore: number;
+}
+
+export interface BluffRoundResult {
+  reason: string;
+  winnerId: string;
+  playerResults: BluffPlayerResult[];
+}
+
+export interface BluffGameState {
+  gameType: 'bluff';
+  roomCode: string;
+  roundNumber: number;
+  status: 'playing' | 'round_over';
+  myPlayerId: string;
+  myHand: BluffCard[];
+  players: BluffPublicPlayer[];
+  tableState: {
+    phase: 'playing' | 'final_challenge' | 'bluff_reveal' | 'round_over';
+    activeTurnPlayerId: string | null;
+    activeRank: BluffRank | null;
+    centerPileCount: number;
+    discardedCount: number;
+    consecutivePasses: number;
+    lastPlay: BluffLastPlay | null;
+    pendingWinnerId: string | null;
+    finalPassIds: string[];
+    revealState: BluffRevealState | null;
+    lastAction: string;
+    winnerId: string | null;
+    roundResult: BluffRoundResult | null;
+  };
+}
+
+export type MultiplayerGameState = RummyGameState | CourtPieceGameState | BluffGameState;
 
 export interface RoomSession {
   roomCode: string;

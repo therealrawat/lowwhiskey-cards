@@ -14,6 +14,7 @@ import {
   Users,
   WifiOff,
 } from 'lucide-react';
+import { BluffTable } from '../games/bluff/BluffTable';
 import { CourtPieceTable } from '../games/courtPiece/CourtPieceTable';
 import { RummyTable } from '../games/rummy/RummyTable';
 import { getSocket, pingServerHealth } from '../socket/socketClient';
@@ -23,6 +24,7 @@ import {
   loadSavedPlayerName,
   savePlayerName,
   saveRoomSession,
+  type BluffRank,
   type CourtSuit,
   type MultiplayerGameState,
   type PublicRoomState,
@@ -238,6 +240,48 @@ export function RoomPage() {
       );
     }
 
+    if (gameState.gameType === 'bluff') {
+      return (
+        <BluffTable
+          gameState={gameState}
+          hostId={roomState.hostId}
+          onPlayCards={(cardUids: string[], declaredRank?: BluffRank) =>
+            emitWithAck('bluff:play_cards', {
+              roomCode,
+              playerId: session.playerId,
+              cardUids,
+              declaredRank,
+            })
+          }
+          onPass={() =>
+            emitWithAck('bluff:pass', {
+              roomCode,
+              playerId: session.playerId,
+            })
+          }
+          onCallBluff={() =>
+            emitWithAck('bluff:call_bluff', {
+              roomCode,
+              playerId: session.playerId,
+            })
+          }
+          onNextRound={() =>
+            emitWithAck('room:next_round', {
+              roomCode,
+              playerId: session.playerId,
+            })
+          }
+          onBackToLobby={() =>
+            emitWithAck('room:reset_lobby', {
+              roomCode,
+              playerId: session.playerId,
+            })
+          }
+          onLeaveRoom={handleLeaveRoom}
+        />
+      );
+    }
+
     return (
       <RummyTable
         gameState={gameState}
@@ -288,7 +332,12 @@ export function RoomPage() {
 
   // Lobby / Invite Join Wrapper
   const isHost = Boolean(session && roomState && roomState.hostId === session.playerId);
-  const gameTitle = roomState?.gameType === 'court-piece' ? 'Court Piece (Rung)' : 'Rummy';
+  const gameTitle =
+    roomState?.gameType === 'court-piece'
+      ? 'Court Piece (Rung)'
+      : roomState?.gameType === 'bluff'
+        ? 'Bluff (Cheat)'
+        : 'Rummy';
 
   return (
     <div className="min-h-screen bg-[#161513] px-6 py-10 text-[#efe9de]">
@@ -509,8 +558,8 @@ export function RoomPage() {
                           </span>
                         )}
                         {player.isBot && (
-                          <span className="inline-flex items-center gap-1 rounded-md border border-[#efe9de]/8 bg-[#262421] px-1.5 py-0.5 font-mono text-[11px] text-[#aaa398]">
-                            <Bot className="h-3.5 w-3.5 text-[#8a847a]" strokeWidth={1.5} />
+                          <span className="inline-flex items-center gap-1 rounded-md border border-[#efe9de]/8 bg-[#262421] px-2 py-0.5 font-mono text-xs text-[#aaa398]">
+                            <Bot className="h-4 w-4 text-[#8a847a]" strokeWidth={1.5} />
                             Bot
                           </span>
                         )}
@@ -552,6 +601,11 @@ export function RoomPage() {
                         ? '3-player cutthroat: solo race for tricks where 7 tricks clinches outright'
                         : '2-player 1v1: 13 cards each to 7 tricks (or set Seats to 4 and add bots for 2v2)'}
                   </p>
+                ) : roomState.gameType === 'bluff' ? (
+                  <p className="text-xs text-[#aaa398]">
+                    2–6 players · Standard 52-card deck dealt evenly · Play 1–4 face-down cards,
+                    pass to clear the pile, or call Bluff for a 3-second reveal
+                  </p>
                 ) : (
                   <label className="flex items-center gap-2.5 text-xs text-[#aaa398]">
                     <input
@@ -572,9 +626,9 @@ export function RoomPage() {
                 )}
 
                 {isHost && (
-                  <div className="flex items-center gap-1.5 text-xs text-[#8a847a]">
+                  <div className="flex items-center gap-2 text-xs text-[#8a847a]">
                     <span>Seats:</span>
-                    {[2, 3, 4].map((n) => (
+                    {(roomState.gameType === 'bluff' ? [2, 3, 4, 5, 6] : [2, 3, 4]).map((n) => (
                       <button
                         key={n}
                         type="button"
@@ -586,10 +640,10 @@ export function RoomPage() {
                             settings: { maxPlayers: n },
                           })
                         }
-                        className={`h-7 w-8 rounded border font-mono text-xs transition-colors ${
+                        className={`h-8 w-8 rounded-lg border font-mono text-xs tabular-nums transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4a24c]/70 cursor-pointer ${
                           roomState.maxPlayers === n
                             ? 'border-[#d4a24c] bg-[#262421] text-[#e2b668]'
-                            : 'border-[#efe9de]/10 bg-[#1c1a18] text-[#aaa398] hover:text-[#efe9de] disabled:opacity-35'
+                            : 'border-[#efe9de]/10 bg-[#1c1a18] text-[#aaa398] hover:text-[#efe9de] disabled:cursor-not-allowed disabled:opacity-35'
                         }`}
                       >
                         {n}
@@ -627,7 +681,13 @@ export function RoomPage() {
                   <Play className="h-4 w-4" strokeWidth={1.5} />
                   {roomState.players.length < 2
                     ? 'Need 2+ players (or add a bot)'
-                    : `Deal & Start ${roomState.gameType === 'court-piece' ? 'Court Piece' : 'Rummy'}`}
+                    : `Deal & Start ${
+                        roomState.gameType === 'court-piece'
+                          ? 'Court Piece'
+                          : roomState.gameType === 'bluff'
+                            ? 'Bluff'
+                            : 'Rummy'
+                      }`}
                 </button>
               ) : (
                 <div className="inline-flex items-center gap-2 text-xs text-[#aaa398]">

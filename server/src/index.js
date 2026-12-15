@@ -250,6 +250,29 @@ io.on('connection', (socket) => {
   socket.on('court:select_trump', handleCourtEvent('select_trump'));
   socket.on('court:play_card', handleCourtEvent('play_card'));
 
+  const handleBluffEvent = (action) => (payload, ack) => {
+    const { roomCode, playerId } = payload ?? {};
+    if (!roomManager.verifyPlayerSocket(roomCode, playerId, socket.id)) {
+      return reply(ack, { ok: false, error: 'Unauthorized seat.' });
+    }
+    const result = roomManager.handleBluffAction(action, payload);
+    if (!result.ok) {
+      return reply(ack, { ok: false, error: result.error });
+    }
+    reply(ack, { ok: true });
+    roomManager.broadcastRoomState(io, result.room);
+    roomManager.broadcastGameState(io, result.room);
+    if (result.revealStarted) {
+      roomManager.scheduleBluffRevealIfNeeded(io, result.room);
+    } else {
+      roomManager.scheduleBotTurnIfNeeded(io, result.room);
+    }
+  };
+
+  socket.on('bluff:play_cards', handleBluffEvent('play_cards'));
+  socket.on('bluff:pass', handleBluffEvent('pass'));
+  socket.on('bluff:call_bluff', handleBluffEvent('call_bluff'));
+
   socket.on('disconnect', (reason) => {
     console.log(`[socket] disconnected: ${socket.id} (${reason})`);
     const affectedRooms = roomManager.handleDisconnect(socket.id);

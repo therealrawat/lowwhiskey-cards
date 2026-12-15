@@ -166,7 +166,7 @@ export const MULTIPLAYER_GAMES: MultiplayerGameDefinition[] = [
     minPlayers: 2,
     maxPlayers: 6,
     summary:
-      'Play 1–4 face-down cards claiming the active rank, pass strategically, or call "Bluff!" to force a 3-second reveal.',
+      'Play 1–4 face-down cards claiming the active rank, pass strategically, or call Bluff to force a 3-second reveal.',
     getRecommendation: (count) => {
       switch (count) {
         case '5-6':

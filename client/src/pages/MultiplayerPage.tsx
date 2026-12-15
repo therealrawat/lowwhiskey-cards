@@ -16,7 +16,7 @@ import {
   type PublicRoomState,
 } from '../socket/roomTypes';
 
-const LIVE_GAME_IDS = new Set(['rummy', 'court-piece']);
+const LIVE_GAME_IDS = new Set(['rummy', 'court-piece', 'bluff']);
 
 const PLAYER_COUNT_OPTIONS: { value: PlayerCountOption; label: string; sublabel: string }[] = [
   { value: '2', label: '2', sublabel: '1v1 duel' },
@@ -70,7 +70,14 @@ export function MultiplayerPage() {
     if (playerCount === '2') setMaxSeats(2);
     else if (playerCount === '3') setMaxSeats(3);
     else if (playerCount === '4') setMaxSeats(4);
+    else if (playerCount === '5-6') setMaxSeats(6);
   }, [playerCount]);
+
+  useEffect(() => {
+    if (selectedGame && selectedGame.id !== 'bluff' && maxSeats > 4) {
+      setMaxSeats(4);
+    }
+  }, [selectedGame, maxSeats]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -240,8 +247,8 @@ export function MultiplayerPage() {
             Multiplayer setup
           </h1>
           <p className="mt-2 text-sm text-[#aaa398]">
-            Choose a group size, open a room for Court Piece or Rummy, or join with a 4-character
-            code
+            Choose a group size, open a room for Court Piece, Rummy, or Bluff, or join with a
+            4-character code
           </p>
         </div>
 
@@ -271,9 +278,9 @@ export function MultiplayerPage() {
           <button
             type="button"
             onClick={() => setRetryToken((t) => t + 1)}
-            className="inline-flex h-8 items-center gap-2 rounded-lg border border-[#efe9de]/10 bg-[#262421] px-3 text-xs font-medium text-[#efe9de] transition-colors duration-150 hover:bg-[#2f2c28] cursor-pointer"
+            className="inline-flex h-8 items-center gap-2 rounded-lg border border-[#efe9de]/10 bg-[#262421] px-3 text-xs font-medium text-[#efe9de] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#2f2c28] cursor-pointer"
           >
-            <RefreshCw className="h-3.5 w-3.5 text-[#8a847a]" strokeWidth={1.5} />
+            <RefreshCw className="h-4 w-4 text-[#8a847a]" strokeWidth={1.5} />
             Retry
           </button>
         )}
@@ -439,7 +446,7 @@ export function MultiplayerPage() {
         {actionError && (
           <div
             role="alert"
-            className="rounded-xl border border-[#e5484d]/35 bg-[#e5484d]/10 px-4 py-2.5 text-sm text-[#ffb4b6]"
+            className="rounded-xl border border-[#e5484d]/35 bg-[#e5484d]/10 px-4 py-3 text-sm text-[#ffb4b6]"
           >
             {actionError}
           </div>
@@ -468,21 +475,27 @@ export function MultiplayerPage() {
                 <>
                   <div>
                     <span className="block text-xs text-[#8a847a] mb-2">Table size (seats)</span>
-                    <div className="grid grid-cols-3 gap-2">
-                      {[2, 3, 4].map((seats) => (
-                        <button
-                          key={seats}
-                          type="button"
-                          onClick={() => setMaxSeats(seats)}
-                          className={`h-9 rounded-lg border font-mono text-xs font-medium transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4a24c]/70 cursor-pointer ${
-                            maxSeats === seats
-                              ? 'border-[#d4a24c] bg-[#262421] text-[#e2b668]'
-                              : 'border-[#efe9de]/10 bg-[#1c1a18] text-[#aaa398] hover:text-[#efe9de]'
-                          }`}
-                        >
-                          {seats} players
-                        </button>
-                      ))}
+                    <div
+                      className={`grid gap-2 ${
+                        selectedGame?.id === 'bluff' ? 'grid-cols-5' : 'grid-cols-3'
+                      }`}
+                    >
+                      {(selectedGame?.id === 'bluff' ? [2, 3, 4, 5, 6] : [2, 3, 4]).map(
+                        (seats) => (
+                          <button
+                            key={seats}
+                            type="button"
+                            onClick={() => setMaxSeats(seats)}
+                            className={`h-9 rounded-lg border font-mono text-xs font-medium tabular-nums transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4a24c]/70 cursor-pointer ${
+                              maxSeats === seats
+                                ? 'border-[#d4a24c] bg-[#262421] text-[#e2b668]'
+                                : 'border-[#efe9de]/10 bg-[#1c1a18] text-[#aaa398] hover:text-[#efe9de]'
+                            }`}
+                          >
+                            {selectedGame?.id === 'bluff' ? seats : `${seats} players`}
+                          </button>
+                        )
+                      )}
                     </div>
                   </div>
 
@@ -494,8 +507,13 @@ export function MultiplayerPage() {
                           ? '3-player cutthroat: solo race for tricks where 7 tricks clinches outright'
                           : '2-player 1v1: 13-card duel to 7 tricks (or add bots in the lobby for 2v2)'}
                     </p>
+                  ) : selectedGame?.id === 'bluff' ? (
+                    <p className="rounded-lg border border-[#efe9de]/8 bg-[#1c1a18] px-4 py-3 text-xs leading-relaxed text-[#aaa398]">
+                      52 cards dealt evenly across {maxSeats} seats. Place 1–4 face-down cards,
+                      pass to clear the pile, or call Bluff for a 3-second reveal
+                    </p>
                   ) : (
-                    <label className="flex items-start gap-2.5 text-xs text-[#aaa398] cursor-pointer">
+                    <label className="flex items-start gap-2 text-xs text-[#aaa398] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={allowWildOpenDraw}
@@ -524,7 +542,13 @@ export function MultiplayerPage() {
               {submittingAction === 'create'
                 ? 'Creating room'
                 : selectedGame && LIVE_GAME_IDS.has(selectedGame.id)
-                  ? `Create ${selectedGame.id === 'court-piece' ? 'Court Piece' : 'Rummy'} room`
+                  ? `Create ${
+                      selectedGame.id === 'court-piece'
+                        ? 'Court Piece'
+                        : selectedGame.id === 'bluff'
+                          ? 'Bluff'
+                          : 'Rummy'
+                    } room`
                   : 'Select a live game'}
               <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
             </button>

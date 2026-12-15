@@ -16,10 +16,23 @@ import {
   sanitizeCourtPieceState,
   selectTrumpSuit,
 } from './games/courtPiece.js';
+import {
+  callBluff,
+  createBluffRound,
+  passBluffTurn,
+  performBluffBotStep,
+  playBluffCards,
+  resolveBluffReveal,
+  sanitizeBluffState,
+} from './games/bluff.js';
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const BOT_NAMES = ['Bot Rhea', 'Bot Kabir', 'Bot Tara', 'Bot Dev'];
+const BOT_NAMES = ['Bot Rhea', 'Bot Kabir', 'Bot Tara', 'Bot Dev', 'Bot Zara'];
 const DISCONNECT_CLEANUP_MS = 10 * 60 * 1000;
+
+function getMaxPlayersForGame(gameType) {
+  return gameType === 'bluff' ? 6 : 4;
+}
 
 export class RoomManager {
   constructor() {
@@ -99,9 +112,17 @@ export class RoomManager {
     }
   }
 
+  clearRevealTimer(room) {
+    if (room.revealTimer) {
+      clearTimeout(room.revealTimer);
+      room.revealTimer = null;
+    }
+  }
+
   clearGameTimers(room) {
     this.clearBotTimer(room);
     this.clearTrickTimer(room);
+    this.clearRevealTimer(room);
   }
 
   scheduleCleanupIfEmpty(room) {
@@ -122,14 +143,15 @@ export class RoomManager {
   }
 
   createRoom({ playerName, gameType = 'rummy', maxPlayers = 4, settings = {}, socketId }) {
-    if (gameType !== 'rummy' && gameType !== 'court-piece') {
+    if (gameType !== 'rummy' && gameType !== 'court-piece' && gameType !== 'bluff') {
       return {
         ok: false,
-        error: `${gameType} table is coming soon. Rummy and Court Piece are currently playable.`,
+        error: `Unsupported game type: ${gameType}.`,
       };
     }
 
-    const clampedMax = Math.min(4, Math.max(2, Number(maxPlayers) || 4));
+    const maxAllowed = getMaxPlayersForGame(gameType);
+    const clampedMax = Math.min(maxAllowed, Math.max(2, Number(maxPlayers) || 4));
     const code = this.generateRoomCode();
     const playerId = randomUUID();
 
@@ -158,6 +180,7 @@ export class RoomManager {
       gameState: null,
       botTimer: null,
       trickTimer: null,
+      revealTimer: null,
       cleanupTimer: null,
     };
 
@@ -217,6 +240,9 @@ export class RoomManager {
     if (!room.gameState) return null;
     if (room.gameType === 'court-piece') {
       return sanitizeCourtPieceState(room.gameState, room.players, targetPlayerId, room.code);
+    }
+    if (room.gameType === 'bluff') {
+      return sanitizeBluffState(room.gameState, room.players, targetPlayerId, room.code);
     }
     return sanitizeRummyState(room.gameState, room.players, targetPlayerId, room.code);
   }
@@ -357,7 +383,8 @@ export class RoomManager {
     }
 
     if (typeof settings?.maxPlayers === 'number') {
-      const nextMax = Math.min(4, Math.max(2, settings.maxPlayers));
+      const maxAllowed = getMaxPlayersForGame(room.gameType);
+      const nextMax = Math.min(maxAllowed, Math.max(2, settings.maxPlayers));
       if (nextMax >= room.players.length) {
         room.maxPlayers = nextMax;
       }
@@ -388,6 +415,11 @@ export class RoomManager {
         roundNumber: 1,
         dealerSeatIndex: 0,
       });
+    } else if (room.gameType === 'bluff') {
+      room.gameState = createBluffRound(room.players, {
+        roundNumber: 1,
+        dealerSeatIndex: 0,
+      });
     } else {
       room.gameState = createRummyRound(room.players, {
         roundNumber: 1,
@@ -415,6 +447,12 @@ export class RoomManager {
 
     if (room.gameType === 'court-piece') {
       room.gameState = createCourtPieceRound(room.players, {
+        roundNumber: room.roundNumber,
+        dealerSeatIndex: room.dealerSeatIndex,
+        scores,
+      });
+    } else if (room.gameType === 'bluff') {
+      room.gameState = createBluffRound(room.players, {
         roundNumber: room.roundNumber,
         dealerSeatIndex: room.dealerSeatIndex,
         scores,
@@ -525,6 +563,43 @@ export class RoomManager {
     return { ...res, room };
   }
 
+  handleBluffAction(action, payload) {
+    const code = this.normalizeCode(payload?.roomCode);
+    const room = this.rooms.get(code);
+    if (!room || room.status !== 'playing' || !room.gameState || room.gameType !== 'bluff') {
+      return { ok: false, error: 'Active Bluff game not found.' };
+    }
+
+    const { playerId } = payload;
+    let res;
+
+    switch (action) {
+      case 'play_cards':
+        res = playBluffCards(
+          room.gameState,
+          room.players,
+          playerId,
+          payload.cardUids,
+          payload.declaredRank
+        );
+        break;
+      case 'pass':
+        res = passBluffTurn(room.gameState, room.players, playerId);
+        break;
+      case 'call_bluff':
+        res = callBluff(room.gameState, room.players, playerId);
+        break;
+      default:
+        return { ok: false, error: 'Unknown Bluff action.' };
+    }
+
+    if (res.ok) {
+      this.syncScoresFromGameState(room);
+    }
+
+    return { ...res, room };
+  }
+
   broadcastRoomState(io, room) {
     io.to(room.code).emit('room:state', this.getPublicRoom(room));
   }
@@ -573,12 +648,47 @@ export class RoomManager {
     }, delayMs);
   }
 
+  scheduleBluffRevealIfNeeded(io, room) {
+    this.clearRevealTimer(room);
+    if (
+      room.status !== 'playing' ||
+      room.gameType !== 'bluff' ||
+      !room.gameState ||
+      room.gameState.phase !== 'bluff_reveal'
+    ) {
+      return;
+    }
+
+    room.revealTimer = setTimeout(() => {
+      const liveRoom = this.rooms.get(room.code);
+      if (
+        !liveRoom ||
+        liveRoom.status !== 'playing' ||
+        liveRoom.gameType !== 'bluff' ||
+        !liveRoom.gameState
+      ) {
+        return;
+      }
+
+      const res = resolveBluffReveal(liveRoom.gameState, liveRoom.players);
+      if (res?.ok) {
+        this.syncScoresFromGameState(liveRoom);
+        this.broadcastRoomState(io, liveRoom);
+        this.broadcastGameState(io, liveRoom);
+        this.scheduleBotTurnIfNeeded(io, liveRoom);
+      }
+    }, 3000);
+  }
+
   scheduleBotTurnIfNeeded(io, room) {
     this.clearBotTimer(room);
     if (room.status !== 'playing' || !room.gameState || room.gameState.status !== 'playing') {
       return;
     }
     if (room.gameType === 'court-piece' && room.gameState.phase === 'trick_resolve') {
+      return;
+    }
+    if (room.gameType === 'bluff' && room.gameState.phase === 'bluff_reveal') {
       return;
     }
 
@@ -595,7 +705,9 @@ export class RoomManager {
       const res =
         liveRoom.gameType === 'court-piece'
           ? performCourtPieceBotStep(liveRoom.gameState, liveRoom.players, activePlayer.id)
-          : performBotStep(liveRoom.gameState, liveRoom.players, activePlayer.id);
+          : liveRoom.gameType === 'bluff'
+            ? performBluffBotStep(liveRoom.gameState, liveRoom.players, activePlayer.id)
+            : performBotStep(liveRoom.gameState, liveRoom.players, activePlayer.id);
 
       if (res?.ok) {
         this.syncScoresFromGameState(liveRoom);
@@ -603,6 +715,8 @@ export class RoomManager {
         this.broadcastGameState(io, liveRoom);
         if (liveRoom.gameType === 'court-piece' && res.trickCompleted) {
           this.scheduleTrickResolutionIfNeeded(io, liveRoom);
+        } else if (liveRoom.gameType === 'bluff' && res.revealStarted) {
+          this.scheduleBluffRevealIfNeeded(io, liveRoom);
         } else {
           this.scheduleBotTurnIfNeeded(io, liveRoom);
         }
