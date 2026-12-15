@@ -4,6 +4,7 @@ import { LandingPage } from './pages/LandingPage';
 import { SinglePlayerPage } from './pages/SinglePlayerPage';
 import { KlondikeGame } from './games/solitaire/KlondikeGame';
 import { MultiplayerPage } from './pages/MultiplayerPage';
+import { RoomPage } from './pages/RoomPage';
 import { PreviewPage } from './pages/PreviewPage';
 
 export function App() {
@@ -11,6 +12,7 @@ export function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/single-player/klondike" element={<KlondikeGame />} />
+        <Route path="/multiplayer/room/:roomCode" element={<RoomPage />} />
         <Route element={<Layout />}>
           <Route path="/" element={<LandingPage />} />
           <Route path="/single-player" element={<SinglePlayerPage />} />
