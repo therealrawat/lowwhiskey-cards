@@ -8,6 +8,14 @@ import {
   performBotStep,
   sanitizeRummyState,
 } from './games/rummy.js';
+import {
+  createCourtPieceRound,
+  performCourtPieceBotStep,
+  playTrickCard,
+  resolveTrickPause,
+  sanitizeCourtPieceState,
+  selectTrumpSuit,
+} from './games/courtPiece.js';
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BOT_NAMES = ['Bot Rhea', 'Bot Kabir', 'Bot Tara', 'Bot Dev'];
@@ -84,12 +92,24 @@ export class RoomManager {
     }
   }
 
+  clearTrickTimer(room) {
+    if (room.trickTimer) {
+      clearTimeout(room.trickTimer);
+      room.trickTimer = null;
+    }
+  }
+
+  clearGameTimers(room) {
+    this.clearBotTimer(room);
+    this.clearTrickTimer(room);
+  }
+
   scheduleCleanupIfEmpty(room) {
     this.clearCleanupTimer(room);
     const hasConnectedHuman = room.players.some((p) => !p.isBot && p.isConnected);
     if (!hasConnectedHuman) {
       room.cleanupTimer = setTimeout(() => {
-        this.clearBotTimer(room);
+        this.clearGameTimers(room);
         this.rooms.delete(room.code);
       }, DISCONNECT_CLEANUP_MS);
     }
@@ -102,10 +122,10 @@ export class RoomManager {
   }
 
   createRoom({ playerName, gameType = 'rummy', maxPlayers = 4, settings = {}, socketId }) {
-    if (gameType !== 'rummy') {
+    if (gameType !== 'rummy' && gameType !== 'court-piece') {
       return {
         ok: false,
-        error: `${gameType} table is coming soon. Rummy is currently playable.`,
+        error: `${gameType} table is coming soon. Rummy and Court Piece are currently playable.`,
       };
     }
 
@@ -137,6 +157,7 @@ export class RoomManager {
       players: [hostPlayer],
       gameState: null,
       botTimer: null,
+      trickTimer: null,
       cleanupTimer: null,
     };
 
@@ -192,6 +213,14 @@ export class RoomManager {
     };
   }
 
+  sanitizeStateForPlayer(room, targetPlayerId) {
+    if (!room.gameState) return null;
+    if (room.gameType === 'court-piece') {
+      return sanitizeCourtPieceState(room.gameState, room.players, targetPlayerId, room.code);
+    }
+    return sanitizeRummyState(room.gameState, room.players, targetPlayerId, room.code);
+  }
+
   reconnectPlayer({ roomCode, playerId, playerName, socketId }) {
     const code = this.normalizeCode(roomCode);
     const room = this.rooms.get(code);
@@ -218,7 +247,7 @@ export class RoomManager {
       room: this.getPublicRoom(room),
       gameState:
         room.status === 'playing' && room.gameState
-          ? sanitizeRummyState(room.gameState, room.players, player.id, room.code)
+          ? this.sanitizeStateForPlayer(room, player.id)
           : null,
     };
   }
@@ -237,7 +266,7 @@ export class RoomManager {
 
       const remainingHumans = room.players.filter((p) => !p.isBot);
       if (remainingHumans.length === 0) {
-        this.clearBotTimer(room);
+        this.clearGameTimers(room);
         this.clearCleanupTimer(room);
         this.rooms.delete(code);
         return { ok: true, deleted: true };
@@ -343,9 +372,10 @@ export class RoomManager {
     if (!room) return { ok: false, error: 'Room not found.' };
     if (room.hostId !== playerId) return { ok: false, error: 'Only the host can start the game.' };
     if (room.players.length < 2) {
-      return { ok: false, error: 'Need at least 2 players (or a bot) to start Rummy.' };
+      return { ok: false, error: 'Need at least 2 players (or a bot) to start the game.' };
     }
 
+    this.clearGameTimers(room);
     room.status = 'playing';
     room.roundNumber = 1;
     room.dealerSeatIndex = 0;
@@ -353,11 +383,18 @@ export class RoomManager {
       p.score = 0;
     }
 
-    room.gameState = createRummyRound(room.players, {
-      roundNumber: 1,
-      dealerSeatIndex: 0,
-      allowWildOpenDraw: room.settings.allowWildOpenDraw,
-    });
+    if (room.gameType === 'court-piece') {
+      room.gameState = createCourtPieceRound(room.players, {
+        roundNumber: 1,
+        dealerSeatIndex: 0,
+      });
+    } else {
+      room.gameState = createRummyRound(room.players, {
+        roundNumber: 1,
+        dealerSeatIndex: 0,
+        allowWildOpenDraw: room.settings.allowWildOpenDraw,
+      });
+    }
 
     return { ok: true, room };
   }
@@ -371,16 +408,25 @@ export class RoomManager {
       return { ok: false, error: 'Current round is not over yet.' };
     }
 
+    this.clearGameTimers(room);
     room.roundNumber += 1;
     room.dealerSeatIndex = (room.dealerSeatIndex + 1) % room.players.length;
     const scores = Object.fromEntries(room.players.map((p) => [p.id, p.score]));
 
-    room.gameState = createRummyRound(room.players, {
-      roundNumber: room.roundNumber,
-      dealerSeatIndex: room.dealerSeatIndex,
-      allowWildOpenDraw: room.settings.allowWildOpenDraw,
-      scores,
-    });
+    if (room.gameType === 'court-piece') {
+      room.gameState = createCourtPieceRound(room.players, {
+        roundNumber: room.roundNumber,
+        dealerSeatIndex: room.dealerSeatIndex,
+        scores,
+      });
+    } else {
+      room.gameState = createRummyRound(room.players, {
+        roundNumber: room.roundNumber,
+        dealerSeatIndex: room.dealerSeatIndex,
+        allowWildOpenDraw: room.settings.allowWildOpenDraw,
+        scores,
+      });
+    }
 
     return { ok: true, room };
   }
@@ -391,7 +437,7 @@ export class RoomManager {
     if (!room) return { ok: false, error: 'Room not found.' };
     if (room.hostId !== playerId) return { ok: false, error: 'Only the host can return to lobby.' };
 
-    this.clearBotTimer(room);
+    this.clearGameTimers(room);
     room.status = 'waiting';
     room.roundNumber = 0;
     room.gameState = null;
@@ -414,8 +460,8 @@ export class RoomManager {
   handleRummyAction(action, payload) {
     const code = this.normalizeCode(payload?.roomCode);
     const room = this.rooms.get(code);
-    if (!room || room.status !== 'playing' || !room.gameState) {
-      return { ok: false, error: 'Active game not found.' };
+    if (!room || room.status !== 'playing' || !room.gameState || room.gameType !== 'rummy') {
+      return { ok: false, error: 'Active Rummy game not found.' };
     }
 
     const { playerId } = payload;
@@ -451,6 +497,34 @@ export class RoomManager {
     return { ...res, room };
   }
 
+  handleCourtPieceAction(action, payload) {
+    const code = this.normalizeCode(payload?.roomCode);
+    const room = this.rooms.get(code);
+    if (!room || room.status !== 'playing' || !room.gameState || room.gameType !== 'court-piece') {
+      return { ok: false, error: 'Active Court Piece game not found.' };
+    }
+
+    const { playerId } = payload;
+    let res;
+
+    switch (action) {
+      case 'select_trump':
+        res = selectTrumpSuit(room.gameState, room.players, playerId, payload.suit);
+        break;
+      case 'play_card':
+        res = playTrickCard(room.gameState, room.players, playerId, payload.cardUid);
+        break;
+      default:
+        return { ok: false, error: 'Unknown Court Piece action.' };
+    }
+
+    if (res.ok) {
+      this.syncScoresFromGameState(room);
+    }
+
+    return { ...res, room };
+  }
+
   broadcastRoomState(io, room) {
     io.to(room.code).emit('room:state', this.getPublicRoom(room));
   }
@@ -459,14 +533,52 @@ export class RoomManager {
     if (!room.gameState) return;
     for (const player of room.players) {
       if (player.isBot || !player.isConnected || !player.socketId) continue;
-      const sanitized = sanitizeRummyState(room.gameState, room.players, player.id, room.code);
-      io.to(player.socketId).emit('game:state', sanitized);
+      const sanitized = this.sanitizeStateForPlayer(room, player.id);
+      if (sanitized) {
+        io.to(player.socketId).emit('game:state', sanitized);
+      }
     }
+  }
+
+  scheduleTrickResolutionIfNeeded(io, room) {
+    this.clearTrickTimer(room);
+    if (
+      room.status !== 'playing' ||
+      room.gameType !== 'court-piece' ||
+      !room.gameState ||
+      room.gameState.phase !== 'trick_resolve'
+    ) {
+      return;
+    }
+
+    const delayMs = room.gameState.pendingRoundOver ? 1200 : 1500;
+    room.trickTimer = setTimeout(() => {
+      const liveRoom = this.rooms.get(room.code);
+      if (
+        !liveRoom ||
+        liveRoom.status !== 'playing' ||
+        liveRoom.gameType !== 'court-piece' ||
+        !liveRoom.gameState
+      ) {
+        return;
+      }
+
+      const res = resolveTrickPause(liveRoom.gameState, liveRoom.players);
+      if (res?.ok) {
+        this.syncScoresFromGameState(liveRoom);
+        this.broadcastRoomState(io, liveRoom);
+        this.broadcastGameState(io, liveRoom);
+        this.scheduleBotTurnIfNeeded(io, liveRoom);
+      }
+    }, delayMs);
   }
 
   scheduleBotTurnIfNeeded(io, room) {
     this.clearBotTimer(room);
     if (room.status !== 'playing' || !room.gameState || room.gameState.status !== 'playing') {
+      return;
+    }
+    if (room.gameType === 'court-piece' && room.gameState.phase === 'trick_resolve') {
       return;
     }
 
@@ -480,12 +592,20 @@ export class RoomManager {
       if (!liveRoom || liveRoom.status !== 'playing' || !liveRoom.gameState) return;
       if (liveRoom.gameState.status !== 'playing') return;
 
-      const res = performBotStep(liveRoom.gameState, liveRoom.players, activePlayer.id);
+      const res =
+        liveRoom.gameType === 'court-piece'
+          ? performCourtPieceBotStep(liveRoom.gameState, liveRoom.players, activePlayer.id)
+          : performBotStep(liveRoom.gameState, liveRoom.players, activePlayer.id);
+
       if (res?.ok) {
         this.syncScoresFromGameState(liveRoom);
         this.broadcastRoomState(io, liveRoom);
         this.broadcastGameState(io, liveRoom);
-        this.scheduleBotTurnIfNeeded(io, liveRoom);
+        if (liveRoom.gameType === 'court-piece' && res.trickCompleted) {
+          this.scheduleTrickResolutionIfNeeded(io, liveRoom);
+        } else {
+          this.scheduleBotTurnIfNeeded(io, liveRoom);
+        }
       }
     }, 850);
   }

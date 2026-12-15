@@ -16,6 +16,8 @@ import {
   type PublicRoomState,
 } from '../socket/roomTypes';
 
+const LIVE_GAME_IDS = new Set(['rummy', 'court-piece']);
+
 const PLAYER_COUNT_OPTIONS: { value: PlayerCountOption; label: string; sublabel: string }[] = [
   { value: '2', label: '2', sublabel: '1v1 duel' },
   { value: '3', label: '3', sublabel: 'Trio table' },
@@ -135,7 +137,7 @@ export function MultiplayerPage() {
 
   const handleCreateRoom = (e: FormEvent) => {
     e.preventDefault();
-    if (!selectedGame || selectedGame.id !== 'rummy') return;
+    if (!selectedGame || !LIVE_GAME_IDS.has(selectedGame.id)) return;
     if (serverState !== 'connected') {
       setActionError('Wait for the server connection before creating a room.');
       return;
@@ -238,7 +240,8 @@ export function MultiplayerPage() {
             Multiplayer setup
           </h1>
           <p className="mt-2 text-sm text-[#aaa398]">
-            Choose a group size, open a room for Rummy, or join with a 4-character code
+            Choose a group size, open a room for Court Piece or Rummy, or join with a 4-character
+            code
           </p>
         </div>
 
@@ -325,7 +328,7 @@ export function MultiplayerPage() {
             const isBest = recommendation.badgeTone === 'best';
             const isDisabled = recommendation.disabled;
             const isSelected = selectedGame?.id === game.id;
-            const isLive = game.id === 'rummy';
+            const isLive = LIVE_GAME_IDS.has(game.id);
 
             return (
               <div
@@ -454,11 +457,12 @@ export function MultiplayerPage() {
                 <h3 className="text-base font-medium">Create a new room</h3>
               </div>
 
-              {selectedGame && selectedGame.id !== 'rummy' ? (
+              {selectedGame && !LIVE_GAME_IDS.has(selectedGame.id) ? (
                 <p className="rounded-lg border border-[#efe9de]/8 bg-[#1c1a18] px-3.5 py-3 text-xs text-[#aaa398]">
                   <strong className="text-[#efe9de]">{selectedGame.title}</strong> is queued next.
-                  Select <strong className="text-[#d4a24c]">Rummy</strong> above to host a live
-                  table right now.
+                  Select <strong className="text-[#d4a24c]">Court Piece (Rung)</strong> or{' '}
+                  <strong className="text-[#d4a24c]">Rummy</strong> above to host a live table right
+                  now.
                 </p>
               ) : (
                 <>
@@ -470,29 +474,39 @@ export function MultiplayerPage() {
                           key={seats}
                           type="button"
                           onClick={() => setMaxSeats(seats)}
-                          className={`h-9 rounded-lg border font-mono text-xs font-medium transition-colors duration-150 cursor-pointer ${
+                          className={`h-9 rounded-lg border font-mono text-xs font-medium transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4a24c]/70 cursor-pointer ${
                             maxSeats === seats
                               ? 'border-[#d4a24c] bg-[#262421] text-[#e2b668]'
                               : 'border-[#efe9de]/10 bg-[#1c1a18] text-[#aaa398] hover:text-[#efe9de]'
                           }`}
                         >
-                          {seats} Players
+                          {seats} players
                         </button>
                       ))}
                     </div>
                   </div>
 
-                  <label className="flex items-start gap-2.5 text-xs text-[#aaa398] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={allowWildOpenDraw}
-                      onChange={(e) => setAllowWildOpenDraw(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded border-[#efe9de]/20 bg-[#1c1a18] accent-[#d4a24c]"
-                    />
-                    <span>
-                      Allow picking wild/printed jokers from the open discard pile (off by default)
-                    </span>
-                  </label>
+                  {selectedGame?.id === 'court-piece' ? (
+                    <p className="rounded-lg border border-[#efe9de]/8 bg-[#1c1a18] px-4 py-3 text-xs leading-relaxed text-[#aaa398]">
+                      {maxSeats === 4
+                        ? '4-player 2v2 teams: opposite seats (1 & 3 vs 2 & 4) partner up; add AI bots in the lobby for any open seats'
+                        : maxSeats === 3
+                          ? '3-player cutthroat: solo race for tricks where 7 tricks clinches outright'
+                          : '2-player 1v1: 13-card duel to 7 tricks (or add bots in the lobby for 2v2)'}
+                    </p>
+                  ) : (
+                    <label className="flex items-start gap-2.5 text-xs text-[#aaa398] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={allowWildOpenDraw}
+                        onChange={(e) => setAllowWildOpenDraw(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 rounded border-[#efe9de]/20 bg-[#1c1a18] accent-[#d4a24c]"
+                      />
+                      <span>
+                        Allow picking wild/printed jokers from the open discard pile (off by default)
+                      </span>
+                    </label>
+                  )}
                 </>
               )}
             </div>
@@ -502,11 +516,16 @@ export function MultiplayerPage() {
               disabled={
                 serverState !== 'connected' ||
                 submittingAction !== null ||
-                (selectedGame !== null && selectedGame.id !== 'rummy')
+                !selectedGame ||
+                !LIVE_GAME_IDS.has(selectedGame.id)
               }
               className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] bg-[#d4a24c] px-4 text-sm font-medium text-[#161513] transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#dfb363] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
             >
-              {submittingAction === 'create' ? 'Creating room' : 'Create Rummy room'}
+              {submittingAction === 'create'
+                ? 'Creating room'
+                : selectedGame && LIVE_GAME_IDS.has(selectedGame.id)
+                  ? `Create ${selectedGame.id === 'court-piece' ? 'Court Piece' : 'Rummy'} room`
+                  : 'Select a live game'}
               <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
             </button>
           </form>

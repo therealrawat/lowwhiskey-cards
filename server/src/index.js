@@ -228,6 +228,28 @@ io.on('connection', (socket) => {
   socket.on('rummy:discard', handleRummyEvent('discard'));
   socket.on('rummy:declare', handleRummyEvent('declare'));
 
+  const handleCourtEvent = (action) => (payload, ack) => {
+    const { roomCode, playerId } = payload ?? {};
+    if (!roomManager.verifyPlayerSocket(roomCode, playerId, socket.id)) {
+      return reply(ack, { ok: false, error: 'Unauthorized seat.' });
+    }
+    const result = roomManager.handleCourtPieceAction(action, payload);
+    if (!result.ok) {
+      return reply(ack, { ok: false, error: result.error });
+    }
+    reply(ack, { ok: true });
+    roomManager.broadcastRoomState(io, result.room);
+    roomManager.broadcastGameState(io, result.room);
+    if (result.trickCompleted) {
+      roomManager.scheduleTrickResolutionIfNeeded(io, result.room);
+    } else {
+      roomManager.scheduleBotTurnIfNeeded(io, result.room);
+    }
+  };
+
+  socket.on('court:select_trump', handleCourtEvent('select_trump'));
+  socket.on('court:play_card', handleCourtEvent('play_card'));
+
   socket.on('disconnect', (reason) => {
     console.log(`[socket] disconnected: ${socket.id} (${reason})`);
     const affectedRooms = roomManager.handleDisconnect(socket.id);

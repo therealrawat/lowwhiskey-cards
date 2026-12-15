@@ -82,6 +82,91 @@ export interface RummyGameState {
   };
 }
 
+export type CourtSuit = 'S' | 'H' | 'D' | 'C';
+
+export interface CourtPieceCard {
+  uid: string;
+  code: string;
+}
+
+export interface CourtPiecePublicPlayer extends RoomPlayer {
+  cardCount: number;
+  tricksWon: number;
+  teamIndex: number;
+}
+
+export interface CourtTrickPlay {
+  playerId: string;
+  seatIndex: number;
+  playerName: string;
+  card: CourtPieceCard;
+}
+
+export interface CourtLastTrick {
+  trickNumber: number;
+  ledSuit: CourtSuit;
+  winnerId: string;
+  winnerName: string;
+  winnerSideIndex: number;
+  winningCard: CourtPieceCard;
+  plays: CourtTrickPlay[];
+}
+
+export interface CourtPiecePlayerResult {
+  playerId: string;
+  playerName: string;
+  seatIndex: number;
+  teamIndex: number;
+  isWinner: boolean;
+  tricksWon: number;
+  teamTricksWon: number;
+  pointsEarned: number;
+  totalScore: number;
+}
+
+export interface CourtPieceRoundResult {
+  reason: string;
+  isCourt: boolean;
+  pointsAwarded: number;
+  isTeamMode: boolean;
+  winningTeamIndex: number | null;
+  winnerIds: string[];
+  tricksByTeam: number[];
+  playerResults: CourtPiecePlayerResult[];
+}
+
+export interface CourtPieceGameState {
+  gameType: 'court-piece';
+  roomCode: string;
+  roundNumber: number;
+  status: 'playing' | 'round_over';
+  myPlayerId: string;
+  myHand: CourtPieceCard[];
+  legalCardUids: string[];
+  players: CourtPiecePublicPlayer[];
+  tableState: {
+    phase: 'trump_selection' | 'playing' | 'trick_resolve' | 'round_over';
+    isTeamMode: boolean;
+    dealerId: string;
+    trumpCallerId: string;
+    trumpSuit: CourtSuit | null;
+    activeTurnPlayerId: string | null;
+    trickNumber: number;
+    totalTricks: number;
+    currentTrick: CourtTrickPlay[];
+    lastTrick: CourtLastTrick | null;
+    tricksByTeam: number[];
+    trickWinnersHistory: number[];
+    lastAction: string;
+    winnerIds: string[];
+    winningTeamIndex: number | null;
+    isCourt: boolean;
+    roundResult: CourtPieceRoundResult | null;
+  };
+}
+
+export type MultiplayerGameState = RummyGameState | CourtPieceGameState;
+
 export interface RoomSession {
   roomCode: string;
   playerId: string;

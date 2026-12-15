@@ -14,6 +14,7 @@ import {
   Users,
   WifiOff,
 } from 'lucide-react';
+import { CourtPieceTable } from '../games/courtPiece/CourtPieceTable';
 import { RummyTable } from '../games/rummy/RummyTable';
 import { getSocket, pingServerHealth } from '../socket/socketClient';
 import {
@@ -22,8 +23,9 @@ import {
   loadSavedPlayerName,
   savePlayerName,
   saveRoomSession,
+  type CourtSuit,
+  type MultiplayerGameState,
   type PublicRoomState,
-  type RummyGameState,
 } from '../socket/roomTypes';
 
 type AckResult = { ok: boolean; error?: string };
@@ -44,7 +46,7 @@ export function RoomPage() {
 
   const [session, setSession] = useState(() => loadRoomSession(roomCode));
   const [roomState, setRoomState] = useState<PublicRoomState | null>(null);
-  const [gameState, setGameState] = useState<RummyGameState | null>(null);
+  const [gameState, setGameState] = useState<MultiplayerGameState | null>(null);
 
   const [connState, setConnState] = useState<'connecting' | 'connected' | 'error'>('connecting');
   const [joinName, setJoinName] = useState(() => loadSavedPlayerName());
@@ -55,7 +57,7 @@ export function RoomPage() {
   const attemptReconnect = useCallback(
     async (activeSession: { roomCode: string; playerId: string; playerName: string }) => {
       const res = await emitWithAck<
-        AckResult & { room?: PublicRoomState; gameState?: RummyGameState | null }
+        AckResult & { room?: PublicRoomState; gameState?: MultiplayerGameState | null }
       >('room:reconnect', activeSession);
 
       if (!res.ok || !res.room) {
@@ -98,7 +100,7 @@ export function RoomPage() {
       }
     };
 
-    const onGameState = (nextGame: RummyGameState) => {
+    const onGameState = (nextGame: MultiplayerGameState) => {
       if (!mounted) return;
       if (nextGame.roomCode === roomCode) {
         setGameState(nextGame);
@@ -198,8 +200,44 @@ export function RoomPage() {
     }
   };
 
-  // Active Rummy Table View
+  // Active Table View
   if (roomState?.status === 'playing' && gameState && session) {
+    if (gameState.gameType === 'court-piece') {
+      return (
+        <CourtPieceTable
+          gameState={gameState}
+          hostId={roomState.hostId}
+          onSelectTrump={(suit: CourtSuit) =>
+            emitWithAck('court:select_trump', {
+              roomCode,
+              playerId: session.playerId,
+              suit,
+            })
+          }
+          onPlayCard={(cardUid) =>
+            emitWithAck('court:play_card', {
+              roomCode,
+              playerId: session.playerId,
+              cardUid,
+            })
+          }
+          onNextRound={() =>
+            emitWithAck('room:next_round', {
+              roomCode,
+              playerId: session.playerId,
+            })
+          }
+          onBackToLobby={() =>
+            emitWithAck('room:reset_lobby', {
+              roomCode,
+              playerId: session.playerId,
+            })
+          }
+          onLeaveRoom={handleLeaveRoom}
+        />
+      );
+    }
+
     return (
       <RummyTable
         gameState={gameState}
@@ -250,6 +288,7 @@ export function RoomPage() {
 
   // Lobby / Invite Join Wrapper
   const isHost = Boolean(session && roomState && roomState.hostId === session.playerId);
+  const gameTitle = roomState?.gameType === 'court-piece' ? 'Court Piece (Rung)' : 'Rummy';
 
   return (
     <div className="min-h-screen bg-[#161513] px-6 py-10 text-[#efe9de]">
@@ -300,7 +339,7 @@ export function RoomPage() {
           >
             <div>
               <span className="font-mono text-xs text-[#d4a24c]">Room {roomCode}</span>
-              <h1 className="mt-1 text-2xl font-medium text-[#efe9de]">Join Rummy table</h1>
+              <h1 className="mt-1 text-2xl font-medium text-[#efe9de]">Join multiplayer table</h1>
               <p className="mt-1 text-sm text-[#aaa398]">
                 Enter your display name to take a seat in room{' '}
                 <strong className="font-mono font-medium text-[#efe9de]">{roomCode}</strong>
@@ -339,7 +378,7 @@ export function RoomPage() {
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#efe9de]/8 pb-5">
               <div>
                 <div className="flex items-center gap-2.5">
-                  <h1 className="text-2xl font-medium text-[#efe9de]">Rummy room</h1>
+                  <h1 className="text-2xl font-medium text-[#efe9de]">{gameTitle} room</h1>
                   <span className="rounded-md border border-[#d4a24c]/40 bg-[#d4a24c]/15 px-2.5 py-0.5 font-mono text-sm font-medium tracking-[0.12em] text-[#e2b668]">
                     {roomState.code}
                   </span>
@@ -410,18 +449,35 @@ export function RoomPage() {
                 {Array.from({ length: roomState.maxPlayers }).map((_, seatIdx) => {
                   const player = roomState.players.find((p) => p.seatIndex === seatIdx);
                   if (!player) {
+                    const teamTag =
+                      roomState.gameType === 'court-piece' && roomState.maxPlayers === 4
+                        ? seatIdx % 2 === 0
+                          ? 'Team A'
+                          : 'Team B'
+                        : null;
                     return (
                       <div
                         key={seatIdx}
                         className="flex h-16 items-center justify-between rounded-xl border border-dashed border-[#efe9de]/10 bg-[#161513]/60 px-4 text-xs text-[#8a847a]"
                       >
                         <span>Seat {seatIdx + 1} — Waiting for player</span>
+                        {teamTag && (
+                          <span className="rounded border border-[#efe9de]/8 bg-[#1c1a18] px-2 py-0.5 font-mono text-xs text-[#aaa398]">
+                            {teamTag}
+                          </span>
+                        )}
                       </div>
                     );
                   }
 
                   const isPlayerHost = player.id === roomState.hostId;
                   const isMe = player.id === session.playerId;
+                  const teamTag =
+                    roomState.gameType === 'court-piece' && roomState.maxPlayers === 4
+                      ? seatIdx % 2 === 0
+                        ? 'Team A'
+                        : 'Team B'
+                      : null;
 
                   return (
                     <div
@@ -442,6 +498,11 @@ export function RoomPage() {
                           {player.name}
                           {isMe ? ' (You)' : ''}
                         </span>
+                        {teamTag && (
+                          <span className="rounded border border-[#efe9de]/8 bg-[#262421] px-2 py-0.5 font-mono text-xs text-[#aaa398]">
+                            {teamTag}
+                          </span>
+                        )}
                         {isPlayerHost && (
                           <span title="Host" className="inline-flex text-[#d4a24c]">
                             <Crown className="h-4 w-4" strokeWidth={1.5} />
@@ -483,22 +544,32 @@ export function RoomPage() {
             {/* Room Settings */}
             <div className="rounded-xl border border-[#efe9de]/8 bg-[#161513] p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <label className="flex items-center gap-2.5 text-xs text-[#aaa398]">
-                  <input
-                    type="checkbox"
-                    disabled={!isHost}
-                    checked={roomState.settings.allowWildOpenDraw}
-                    onChange={(e) =>
-                      void emitWithAck('room:update_settings', {
-                        roomCode,
-                        playerId: session.playerId,
-                        settings: { allowWildOpenDraw: e.target.checked },
-                      })
-                    }
-                    className="h-4 w-4 rounded accent-[#d4a24c] disabled:opacity-50"
-                  />
-                  <span>Allow drawing wild/printed jokers from the Open Discard Pile</span>
-                </label>
+                {roomState.gameType === 'court-piece' ? (
+                  <p className="text-xs text-[#aaa398]">
+                    {roomState.maxPlayers === 4
+                      ? '2v2 partnerships: opposite seats (Team A: 1 & 3 vs Team B: 2 & 4), first to 7 tricks wins'
+                      : roomState.maxPlayers === 3
+                        ? '3-player cutthroat: solo race for tricks where 7 tricks clinches outright'
+                        : '2-player 1v1: 13 cards each to 7 tricks (or set Seats to 4 and add bots for 2v2)'}
+                  </p>
+                ) : (
+                  <label className="flex items-center gap-2.5 text-xs text-[#aaa398]">
+                    <input
+                      type="checkbox"
+                      disabled={!isHost}
+                      checked={roomState.settings.allowWildOpenDraw}
+                      onChange={(e) =>
+                        void emitWithAck('room:update_settings', {
+                          roomCode,
+                          playerId: session.playerId,
+                          settings: { allowWildOpenDraw: e.target.checked },
+                        })
+                      }
+                      className="h-4 w-4 rounded accent-[#d4a24c] disabled:opacity-50"
+                    />
+                    <span>Allow drawing wild/printed jokers from the Open Discard Pile</span>
+                  </label>
+                )}
 
                 {isHost && (
                   <div className="flex items-center gap-1.5 text-xs text-[#8a847a]">
@@ -556,7 +627,7 @@ export function RoomPage() {
                   <Play className="h-4 w-4" strokeWidth={1.5} />
                   {roomState.players.length < 2
                     ? 'Need 2+ players (or add a bot)'
-                    : 'Deal & Start Rummy'}
+                    : `Deal & Start ${roomState.gameType === 'court-piece' ? 'Court Piece' : 'Rummy'}`}
                 </button>
               ) : (
                 <div className="inline-flex items-center gap-2 text-xs text-[#aaa398]">
