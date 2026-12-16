@@ -806,7 +806,7 @@ export function KlondikeGame() {
 
   const visibleWasteCards = useMemo(() => {
     if (game.waste.length === 0) return [];
-    const count = game.drawMode === 3 ? 3 : 1;
+    const count = game.drawMode === 3 ? 4 : 2;
     return game.waste.slice(-count);
   }, [game.waste, game.drawMode]);
 
@@ -985,7 +985,13 @@ export function KlondikeGame() {
             >
               {visibleWasteCards.map((card, idx) => {
                 const isTop = idx === visibleWasteCards.length - 1;
-                const offsetPct = idx * 18;
+                const fanIndex =
+                  game.drawMode === 3
+                    ? visibleWasteCards.length === 4
+                      ? Math.max(0, idx - 1)
+                      : idx
+                    : 0;
+                const offsetPct = fanIndex * 18;
                 const hiddenByDeal = hiddenStockDealIds.has(card.id);
                 const hiddenByDrag = isTop && isSourceHidden({ zone: 'waste' });
 
@@ -1002,8 +1008,9 @@ export function KlondikeGame() {
                       touchAction: isTop ? 'none' : undefined,
                       boxShadow: RESTING_SHADOW,
                     }}
-                    className={`absolute top-0 w-full rounded-lg select-none ${isTop ? 'cursor-grab active:cursor-grabbing' : 'pointer-events-none'
-                      } ${isTop && isHintedWaste ? 'animate-hint-shake' : ''}`}
+                    className={`absolute top-0 w-full rounded-lg select-none ${
+                      isTop ? 'cursor-grab active:cursor-grabbing' : 'pointer-events-none'
+                    } ${isTop && isHintedWaste ? 'animate-hint-shake' : ''}`}
                     onPointerDown={
                       isTop
                         ? (e) => handleCardPointerDown(e, { zone: 'waste' }, [card])
@@ -1022,9 +1029,9 @@ export function KlondikeGame() {
 
           {/* 4 Foundations */}
           {game.foundations.map((pile, fIndex) => {
+            const visibleFoundationCards = pile.slice(-2);
             const topIndex = pile.length - 1;
             const topCard = topIndex >= 0 ? pile[topIndex] : null;
-            const underlyingCard = topIndex >= 1 ? pile[topIndex - 1] : null;
 
             const topHiddenByDrag = topCard ? isSourceHidden({ zone: 'foundation', index: fIndex }) : false;
             const topHiddenByGlide = topCard
@@ -1046,32 +1053,38 @@ export function KlondikeGame() {
                 }}
                 className="relative aspect-[5/7] w-full rounded-lg transition-colors duration-200"
               >
-                {underlyingCard && hideTopCard && (
-                  <div
-                    style={{ boxShadow: RESTING_SHADOW }}
-                    className="absolute inset-0 rounded-lg pointer-events-none"
-                  >
-                    <Card cardId={underlyingCard.id} size="fluid" />
-                  </div>
-                )}
-                {topCard && (
-                  <div
-                    style={{
-                      opacity: hideTopCard ? 0 : 1,
-                      touchAction: 'none',
-                      boxShadow: RESTING_SHADOW,
-                    }}
-                    className={`relative z-10 h-full w-full rounded-lg select-none cursor-grab active:cursor-grabbing ${hintFoundationDest && !hideTopCard ? 'animate-hint-shake-delayed' : ''
-                      }`}
-                    onPointerDown={(e) => {
-                      if (!hideTopCard) {
-                        handleCardPointerDown(e, { zone: 'foundation', index: fIndex }, [topCard]);
+                {visibleFoundationCards.map((card, idx) => {
+                  const isTop = idx === visibleFoundationCards.length - 1;
+                  const hidden = isTop && hideTopCard;
+
+                  return (
+                    <div
+                      key={card.id}
+                      style={{
+                        zIndex: idx + 1,
+                        opacity: hidden ? 0 : 1,
+                        touchAction: isTop ? 'none' : undefined,
+                        boxShadow: RESTING_SHADOW,
+                      }}
+                      className={`absolute inset-0 rounded-lg select-none ${
+                        isTop
+                          ? 'cursor-grab active:cursor-grabbing'
+                          : 'pointer-events-none'
+                      } ${isTop && hintFoundationDest && !hideTopCard ? 'animate-hint-shake-delayed' : ''}`}
+                      onPointerDown={
+                        isTop
+                          ? (e) => {
+                              if (!hideTopCard) {
+                                handleCardPointerDown(e, { zone: 'foundation', index: fIndex }, [card]);
+                              }
+                            }
+                          : undefined
                       }
-                    }}
-                  >
-                    <Card cardId={topCard.id} size="fluid" />
-                  </div>
-                )}
+                    >
+                      <Card cardId={card.id} size="fluid" />
+                    </div>
+                  );
+                })}
               </div>
             );
           })}
