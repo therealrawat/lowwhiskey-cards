@@ -18,6 +18,7 @@ const envClientOrigins = String(process.env.CLIENT_URL ?? '')
 
 const allowedOrigins = Array.from(
   new Set([
+    'https://lowwhiskey-cards.pages.dev',
     'https://lowwhiskey-cards.netlify.app',
     'http://localhost:5173',
     'http://127.0.0.1:5173',
