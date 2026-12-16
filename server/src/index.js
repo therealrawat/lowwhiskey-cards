@@ -7,27 +7,42 @@ import { RoomManager } from './roomManager.js';
 
 const PORT = process.env.PORT || 3001;
 
-const allowedOrigins = [
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-  process.env.CLIENT_URL,
-].filter(Boolean);
+function normalizeOrigin(value) {
+  return String(value ?? '').trim().replace(/\/+$/, '');
+}
+
+const envClientOrigins = String(process.env.CLIENT_URL ?? '')
+  .split(',')
+  .map(normalizeOrigin)
+  .filter(Boolean);
+
+const allowedOrigins = Array.from(
+  new Set([
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    ...envClientOrigins,
+  ])
+);
 
 const corsOptions = {
   origin(origin, callback) {
     // Allow requests with no origin (e.g. curl, health checks, server-to-server)
-    if (!origin || allowedOrigins.includes(origin)) {
-      callback(null, true);
-    } else {
-      callback(new Error(`Origin ${origin} not allowed by CORS`));
+    if (!origin) {
+      return callback(null, true);
     }
+    const normalized = normalizeOrigin(origin);
+    if (allowedOrigins.includes(normalized)) {
+      return callback(null, true);
+    }
+    return callback(new Error(`Origin ${origin} not allowed by CORS`));
   },
-  methods: ['GET', 'POST'],
+  methods: ['GET', 'POST', 'OPTIONS'],
   credentials: true,
 };
 
 const app = express();
 app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 app.use(express.json());
 
 const roomManager = new RoomManager();

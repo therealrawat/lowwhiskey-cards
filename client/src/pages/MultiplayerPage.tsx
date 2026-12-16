@@ -49,7 +49,7 @@ export function MultiplayerPage() {
   const [playerCount, setPlayerCount] = useState<PlayerCountOption>('2');
   const [serverState, setServerState] = useState<ServerConnectionState>('waking');
   const [statusMessage, setStatusMessage] = useState<string>(
-    'Connecting to game server, waking up instance (~30s on first visit)'
+    'Waking up game server (~30s)...'
   );
   const [selectedGame, setSelectedGame] = useState<MultiplayerGameDefinition | null>(
     MULTIPLAYER_GAMES.find((g) => g.id === 'rummy') ?? null
@@ -85,7 +85,7 @@ export function MultiplayerPage() {
     let mounted = true;
 
     setServerState('waking');
-    setStatusMessage('Connecting to game server, waking up instance (~30s on first visit)');
+    setStatusMessage('Waking up game server (~30s)...');
 
     const onConnect = () => {
       if (!mounted) return;
@@ -98,8 +98,17 @@ export function MultiplayerPage() {
       setServerState((prev) => (prev === 'connected' ? 'error' : prev));
     };
 
+    const onReconnectFailed = () => {
+      if (!mounted) return;
+      setServerState('error');
+      setStatusMessage(
+        `Unable to reach game server at ${SERVER_URL}. Start the server locally or retry.`
+      );
+    };
+
     socket.on('connect', onConnect);
     socket.on('connect_error', onConnectError);
+    socket.io.on('reconnect_failed', onReconnectFailed);
 
     if (socket.connected) {
       onConnect();
@@ -107,6 +116,7 @@ export function MultiplayerPage() {
       pingServerHealth(controller.signal)
         .then(() => {
           if (!mounted) return;
+          setStatusMessage('Server awake — opening real-time connection...');
           if (!socket.connected) {
             socket.connect();
           }
@@ -125,6 +135,7 @@ export function MultiplayerPage() {
       controller.abort();
       socket.off('connect', onConnect);
       socket.off('connect_error', onConnectError);
+      socket.io.off('reconnect_failed', onReconnectFailed);
     };
   }, [retryToken]);
 

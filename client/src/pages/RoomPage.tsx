@@ -366,7 +366,7 @@ export function RoomPage() {
                 ? 'Connected'
                 : connState === 'error'
                   ? 'Server unreachable'
-                  : 'Connecting to server'}
+                  : 'Waking up game server (~30s)...'}
             </span>
           </div>
         </div>
