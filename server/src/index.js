@@ -18,6 +18,7 @@ const envClientOrigins = String(process.env.CLIENT_URL ?? '')
 
 const allowedOrigins = Array.from(
   new Set([
+    'https://lowwhiskey-cards.netlify.app',
     'http://localhost:5173',
     'http://127.0.0.1:5173',
     ...envClientOrigins,
@@ -25,17 +26,7 @@ const allowedOrigins = Array.from(
 );
 
 const corsOptions = {
-  origin(origin, callback) {
-    // Allow requests with no origin (e.g. curl, health checks, server-to-server)
-    if (!origin) {
-      return callback(null, true);
-    }
-    const normalized = normalizeOrigin(origin);
-    if (allowedOrigins.includes(normalized)) {
-      return callback(null, true);
-    }
-    return callback(new Error(`Origin ${origin} not allowed by CORS`));
-  },
+  origin: allowedOrigins,
   methods: ['GET', 'POST', 'OPTIONS'],
   credentials: true,
 };
@@ -59,7 +50,11 @@ app.get('/health', (_req, res) => {
 const server = http.createServer(app);
 
 const io = new Server(server, {
-  cors: corsOptions,
+  cors: {
+    origin: allowedOrigins,
+    methods: ['GET', 'POST', 'OPTIONS'],
+    credentials: true,
+  },
 });
 
 function reply(ack, payload) {
