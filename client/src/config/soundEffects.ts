@@ -11,7 +11,7 @@ const SOUND_FILES = {
     '/assets/Sounds/cardSlide2.ogg',
     '/assets/Sounds/cardSlide3.ogg',
   ],
-  shuffle: ['/assets/Sounds/dieShuffle1.ogg'],
+  shuffle: ['/assets/Sounds/cardPlace3.ogg'],
   win: [
     '/assets/Sounds/chipsCollide1.ogg',
     '/assets/Sounds/chipsCollide2.ogg',
