@@ -318,11 +318,10 @@ export function MultiplayerPage() {
                   }
                 }}
                 aria-pressed={active}
-                className={`flex flex-col items-center justify-center rounded-xl border px-3 py-3 text-center transition-colors duration-150 cursor-pointer ${
-                  active
+                className={`flex flex-col items-center justify-center rounded-xl border px-3 py-3 text-center transition-colors duration-150 cursor-pointer ${active
                     ? 'border-[#d4a24c] bg-[#262421] text-[#efe9de]'
                     : 'border-[#efe9de]/8 bg-[#161513] text-[#aaa398] hover:border-[#efe9de]/16 hover:text-[#efe9de]'
-                }`}
+                  }`}
               >
                 <span className="font-mono text-lg font-medium tabular-nums">{option.label}</span>
                 <span className="mt-0.5 text-xs text-[#8a847a]">{option.sublabel}</span>
@@ -352,15 +351,14 @@ export function MultiplayerPage() {
               <div
                 key={game.id}
                 title={recommendation.disabledTooltip}
-                className={`flex flex-col justify-between rounded-2xl border p-6 transition-colors duration-150 ${
-                  isDisabled
+                className={`flex flex-col justify-between rounded-2xl border p-6 transition-colors duration-150 ${isDisabled
                     ? 'border-[#efe9de]/6 bg-[#161513] opacity-55'
                     : isSelected
                       ? 'border-[#d4a24c] bg-[#262421]'
                       : isBest
                         ? 'border-[#d4a24c]/45 bg-[#1c1a18]'
                         : 'border-[#efe9de]/8 bg-[#1c1a18] hover:border-[#efe9de]/16'
-                }`}
+                  }`}
               >
                 <div>
                   <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -382,9 +380,8 @@ export function MultiplayerPage() {
                     <h3 className="text-lg font-medium text-[#efe9de]">{game.title}</h3>
                     <span className="inline-flex items-center gap-1.5 rounded-md border border-[#efe9de]/8 bg-[#262421] px-2 py-0.5 font-mono text-xs text-[#aaa398]">
                       <span
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          isLive ? 'bg-[#4cc38a]' : 'bg-[#8a847a]'
-                        }`}
+                        className={`h-1.5 w-1.5 rounded-full ${isLive ? 'bg-[#4cc38a]' : 'bg-[#8a847a]'
+                          }`}
                       />
                       {isLive ? 'Live' : 'Soon'}
                     </span>
@@ -406,13 +403,12 @@ export function MultiplayerPage() {
                       setSelectedGame(game);
                       setActionError(null);
                     }}
-                    className={`h-10 w-full rounded-[10px] px-4 text-sm font-medium transition-colors duration-150 ${
-                      isDisabled
+                    className={`h-10 w-full rounded-[10px] px-4 text-sm font-medium transition-colors duration-150 ${isDisabled
                         ? 'cursor-not-allowed bg-[#262421] text-[#8a847a]'
                         : isBest || isSelected
                           ? 'bg-[#d4a24c] text-[#161513] hover:bg-[#dfb363] cursor-pointer'
                           : 'border border-[#efe9de]/10 bg-[#262421] text-[#efe9de] hover:bg-[#2f2c28] cursor-pointer'
-                    }`}
+                      }`}
                   >
                     {isDisabled
                       ? 'Max 4 players'
@@ -448,7 +444,7 @@ export function MultiplayerPage() {
               maxLength={20}
               value={playerName}
               onChange={(e) => setPlayerName(e.target.value)}
-              placeholder="e.g. Aarav"
+              placeholder="e.g. Priyanshu"
               className="h-10 w-full rounded-[10px] border border-[#efe9de]/12 bg-[#161513] px-3 text-sm text-[#efe9de] placeholder:text-[#8a847a] focus:border-[#d4a24c] focus:outline-none"
             />
           </div>
@@ -487,9 +483,8 @@ export function MultiplayerPage() {
                   <div>
                     <span className="block text-xs text-[#8a847a] mb-2">Table size (seats)</span>
                     <div
-                      className={`grid gap-2 ${
-                        selectedGame?.id === 'bluff' ? 'grid-cols-5' : 'grid-cols-3'
-                      }`}
+                      className={`grid gap-2 ${selectedGame?.id === 'bluff' ? 'grid-cols-5' : 'grid-cols-3'
+                        }`}
                     >
                       {(selectedGame?.id === 'bluff' ? [2, 3, 4, 5, 6] : [2, 3, 4]).map(
                         (seats) => (
@@ -497,11 +492,10 @@ export function MultiplayerPage() {
                             key={seats}
                             type="button"
                             onClick={() => setMaxSeats(seats)}
-                            className={`h-9 rounded-lg border font-mono text-xs font-medium tabular-nums transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4a24c]/70 cursor-pointer ${
-                              maxSeats === seats
+                            className={`h-9 rounded-lg border font-mono text-xs font-medium tabular-nums transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4a24c]/70 cursor-pointer ${maxSeats === seats
                                 ? 'border-[#d4a24c] bg-[#262421] text-[#e2b668]'
                                 : 'border-[#efe9de]/10 bg-[#1c1a18] text-[#aaa398] hover:text-[#efe9de]'
-                            }`}
+                              }`}
                           >
                             {selectedGame?.id === 'bluff' ? seats : `${seats} players`}
                           </button>
@@ -553,13 +547,12 @@ export function MultiplayerPage() {
               {submittingAction === 'create'
                 ? 'Creating room'
                 : selectedGame && LIVE_GAME_IDS.has(selectedGame.id)
-                  ? `Create ${
-                      selectedGame.id === 'court-piece'
-                        ? 'Court Piece'
-                        : selectedGame.id === 'bluff'
-                          ? 'Bluff'
-                          : 'Rummy'
-                    } room`
+                  ? `Create ${selectedGame.id === 'court-piece'
+                    ? 'Court Piece'
+                    : selectedGame.id === 'bluff'
+                      ? 'Bluff'
+                      : 'Rummy'
+                  } room`
                   : 'Select a live game'}
               <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
             </button>

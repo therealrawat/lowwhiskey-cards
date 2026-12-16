@@ -6,7 +6,7 @@ test('RoomManager handles create, join, bot, start, reconnect, and sanitized bro
   const manager = new RoomManager();
 
   const created = manager.createRoom({
-    playerName: 'Aarav',
+    playerName: 'Priyanshu',
     gameType: 'rummy',
     maxPlayers: 3,
     settings: { allowWildOpenDraw: false },

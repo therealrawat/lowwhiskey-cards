@@ -125,7 +125,7 @@ test('computeOptimalHandSummary calculates Indian Rummy deadwood accurately', ()
 
 test('server round enforces turn order, open-wild block, no immediate re-discard, and state sanitization', () => {
   const players = [
-    { id: 'p1', name: 'Aarav', seatIndex: 0, isConnected: true, isBot: false, score: 0 },
+    { id: 'p1', name: 'Priyanshu', seatIndex: 0, isConnected: true, isBot: false, score: 0 },
     { id: 'p2', name: 'Maya', seatIndex: 1, isConnected: true, isBot: false, score: 0 },
   ];
 
