@@ -65,9 +65,6 @@ export function LandingPage() {
                 </div>
               ))}
             </div>
-            <span className="mt-6 font-mono text-xs tabular-nums text-[#efe9de]/70">
-              52-card baize deck • local PNG assets
-            </span>
           </div>
         </div>
       </section>
